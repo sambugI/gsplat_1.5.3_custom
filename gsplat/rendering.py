@@ -45,7 +45,7 @@ def rasterization(
     radius_clip: float = 0.0,
     eps2d: float = 0.3,
     sh_degree: Optional[int] = None,
-    packed: bool = True,
+    packed: bool = False,
     tile_size: int = 16,
     backgrounds: Optional[Tensor] = None,
     render_mode: Literal["RGB", "D", "ED", "RGB+D", "RGB+ED"] = "RGB",
@@ -286,6 +286,9 @@ def rasterization(
     assert viewmats.shape == batch_dims + (C, 4, 4), viewmats.shape
     assert Ks.shape == batch_dims + (C, 3, 3), Ks.shape
     assert render_mode in ["RGB", "D", "ED", "RGB+D", "RGB+ED"], render_mode
+    assert not packed, "Gaussian importance requires packed=False."
+    assert not distributed, "Gaussian importance is not supported in distributed mode."
+    assert not with_eval3d, "Gaussian importance is only supported with standard 3DGS rasterization."
 
     def reshape_view(C: int, world_view: torch.Tensor, N_world: list) -> torch.Tensor:
         view_list = list(
@@ -611,6 +614,11 @@ def rasterization(
             colors = reshape_view(C, colors, N_world)
 
     # Rasterize to pixels
+    gaussian_importance = torch.zeros(
+        (N,),
+        dtype=torch.float32,
+        device=device,
+    )
     if render_mode in ["RGB+D", "RGB+ED"]:
         colors = torch.cat((colors, depths[..., None]), dim=-1)
         if backgrounds is not None:
@@ -713,6 +721,7 @@ def rasterization(
                     backgrounds=backgrounds_chunk,
                     packed=packed,
                     absgrad=absgrad,
+                    gaussian_importance=gaussian_importance if i == 0 else None,
                 )
             render_colors.append(render_colors_)
             render_alphas.append(render_alphas_)
@@ -756,6 +765,7 @@ def rasterization(
                 backgrounds=backgrounds,
                 packed=packed,
                 absgrad=absgrad,
+                gaussian_importance=gaussian_importance,
             )
     if render_mode in ["ED", "RGB+ED"]:
         # normalize the accumulated depth to get the expected depth
@@ -766,7 +776,7 @@ def rasterization(
             ],
             dim=-1,
         )
-
+    meta["gaussian_importance"] = gaussian_importance
     return render_colors, render_alphas, meta
 
 
@@ -826,6 +836,7 @@ def _rasterization(
     assert viewmats.shape == batch_dims + (C, 4, 4), viewmats.shape
     assert Ks.shape == batch_dims + (C, 3, 3), Ks.shape
     assert render_mode in ["RGB", "D", "ED", "RGB+D", "RGB+ED"], render_mode
+    
 
     if sh_degree is None:
         # treat colors as post-activation values, should be in shape [..., N, D] or [..., C, N, D]

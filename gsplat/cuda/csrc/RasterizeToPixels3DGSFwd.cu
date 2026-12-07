@@ -33,10 +33,12 @@ __global__ void rasterize_to_pixels_3dgs_fwd_kernel(
     const uint32_t tile_height,
     const int32_t *__restrict__ tile_offsets, // [I, tile_height, tile_width]
     const int32_t *__restrict__ flatten_ids,  // [n_isects]
+    
     scalar_t
         *__restrict__ render_colors, // [I, image_height, image_width, CDIM]
     scalar_t *__restrict__ render_alphas, // [I, image_height, image_width, 1]
-    int32_t *__restrict__ last_ids        // [I, image_height, image_width]
+    int32_t *__restrict__ last_ids,        // [I, image_height, image_width]
+    float *__restrict__ gaussian_importance // [N]
 ) {
     // each thread draws one pixel, but also timeshares caching gaussians in a
     // shared tile
@@ -158,6 +160,10 @@ __global__ void rasterize_to_pixels_3dgs_fwd_kernel(
 
             int32_t g = id_batch[t];
             const float vis = alpha * T;
+            // Recuperar el ID original de la Gaussiana.
+            int32_t gaussian_id = g % N;
+            // Acumular importancia.
+            atomicAdd(&gaussian_importance[gaussian_id], vis);
             const float *c_ptr = colors + g * CDIM;
 #pragma unroll
             for (uint32_t k = 0; k < CDIM; ++k) {
@@ -206,7 +212,8 @@ void launch_rasterize_to_pixels_3dgs_fwd_kernel(
     // outputs
     at::Tensor renders, // [..., image_height, image_width, channels]
     at::Tensor alphas,  // [..., image_height, image_width]
-    at::Tensor last_ids // [..., image_height, image_width]
+    at::Tensor last_ids, // [..., image_height, image_width]
+    at::Tensor gaussian_importance
 ) {
     bool packed = means2d.dim() == 2;
 
@@ -261,7 +268,8 @@ void launch_rasterize_to_pixels_3dgs_fwd_kernel(
             flatten_ids.data_ptr<int32_t>(),
             renders.data_ptr<float>(),
             alphas.data_ptr<float>(),
-            last_ids.data_ptr<int32_t>()
+            last_ids.data_ptr<int32_t>(),
+            gaussian_importance.data_ptr<float>()
         );
 }
 
@@ -283,8 +291,9 @@ void launch_rasterize_to_pixels_3dgs_fwd_kernel(
         const at::Tensor flatten_ids,                                          \
         at::Tensor renders,                                                    \
         at::Tensor alphas,                                                     \
-        at::Tensor last_ids                                                    \
-    );
+        at::Tensor last_ids,                                                    \
+        at::Tensor gaussian_importance                                          \
+);
 
 __INS__(1)
 __INS__(2)
