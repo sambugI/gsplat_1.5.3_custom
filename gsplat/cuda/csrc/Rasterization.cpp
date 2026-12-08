@@ -17,7 +17,8 @@ namespace gsplat {
 // 3DGS
 ////////////////////////////////////////////////////
 
-std::tuple<at::Tensor, at::Tensor, at::Tensor> rasterize_to_pixels_3dgs_fwd(
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor>   // (1) 4 tensores
+rasterize_to_pixels_3dgs_fwd(
     // Gaussian parameters
     const at::Tensor means2d,   // [..., N, 2] or [nnz, 2]
     const at::Tensor conics,    // [..., N, 3] or [nnz, 3]
@@ -63,6 +64,14 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> rasterize_to_pixels_3dgs_fwd(
     last_ids_dims.append({image_height, image_width});
     at::Tensor last_ids = at::empty(last_ids_dims, opt.dtype(at::kInt));
 
+    // (2) Importancia por gaussiana. Debe ser zeros (el kernel usa atomicAdd)
+    //     y float32 (el kernel recibe float*). `opt` ya es float y está en el
+    //     device correcto.
+    //     Modo no-packed: means2d es [..., N, 2] -> N = size(-2).
+    //     Modo packed:    means2d es [nnz, 2]    -> size(0) = nnz (ver nota).
+    int64_t n_gauss = means2d.dim() == 2 ? means2d.size(0) : means2d.size(-2);
+    at::Tensor gaussian_importance = at::zeros({n_gauss}, opt);
+
 #define __LAUNCH_KERNEL__(N)                                                   \
     case N:                                                                    \
         launch_rasterize_to_pixels_3dgs_fwd_kernel<N>(                         \
@@ -79,7 +88,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> rasterize_to_pixels_3dgs_fwd(
             flatten_ids,                                                       \
             renders,                                                           \
             alphas,                                                            \
-            last_ids                                                           \
+            last_ids,                                                          \
+            gaussian_importance                                                \
         );                                                                     \
         break;
 
@@ -111,9 +121,8 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> rasterize_to_pixels_3dgs_fwd(
     }
 #undef __LAUNCH_KERNEL__
 
-    return std::make_tuple(renders, alphas, last_ids);
+    return std::make_tuple(renders, alphas, last_ids, gaussian_importance);   // (3)
 }
-
 std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
 rasterize_to_pixels_3dgs_bwd(
     // Gaussian parameters

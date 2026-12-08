@@ -160,10 +160,13 @@ __global__ void rasterize_to_pixels_3dgs_fwd_kernel(
 
             int32_t g = id_batch[t];
             const float vis = alpha * T;
-            // Recuperar el ID original de la Gaussiana.
-            int32_t gaussian_id = g % N;
-            // Acumular importancia.
-            atomicAdd(&gaussian_importance[gaussian_id], vis);
+            // In the non-packed layout, flatten_ids contains indices in
+            // [0, I * N), so recover the Gaussian index shared by images.
+            // Packed inputs have no common per-Gaussian index and N is zero.
+            if (!packed) {
+                int32_t gaussian_id = g % N;
+                atomicAdd(&gaussian_importance[gaussian_id], vis);
+            }
             const float *c_ptr = colors + g * CDIM;
 #pragma unroll
             for (uint32_t k = 0; k < CDIM; ++k) {

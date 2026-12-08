@@ -554,6 +554,7 @@ def rasterize_to_pixels(
     masks: Optional[Tensor] = None,  # [..., tile_height, tile_width]
     packed: bool = False,
     absgrad: bool = False,
+    gaussian_importance: Optional[Tensor] = None,  # [N], output buffer
 ) -> Tuple[Tensor, Tensor]:
     """Rasterizes Gaussians to pixels.
 
@@ -571,6 +572,9 @@ def rasterize_to_pixels(
         masks: Optional tile mask to skip rendering GS to masked tiles. [..., tile_height, tile_width]. Default: None.
         packed: If True, the input tensors are expected to be packed with shape [nnz, ...]. Default: False.
         absgrad: If True, the backward pass will compute a `.absgrad` attribute for `means2d`. Default: False.
+        gaussian_importance: Optional float32 output buffer receiving the sum of
+            alpha * transmittance for every Gaussian across all rendered images.
+            Supported only when packed is False. Default: None.
 
     Returns:
         A tuple:
@@ -594,6 +598,11 @@ def rasterize_to_pixels(
         assert conics.shape == image_dims + (N, 3), conics.shape
         assert colors.shape == image_dims + (N, channels), colors.shape
         assert opacities.shape == image_dims + (N,), opacities.shape
+    if gaussian_importance is not None:
+        assert not packed, "gaussian_importance requires packed=False"
+        assert gaussian_importance.shape == (N,), gaussian_importance.shape
+        assert gaussian_importance.device == device, gaussian_importance.device
+        assert gaussian_importance.dtype == torch.float32, gaussian_importance.dtype
     if backgrounds is not None:
         assert backgrounds.shape == image_dims + (channels,), backgrounds.shape
         backgrounds = backgrounds.contiguous()
@@ -668,6 +677,7 @@ def rasterize_to_pixels(
         isect_offsets.contiguous(),
         flatten_ids.contiguous(),
         absgrad,
+        gaussian_importance,
     )
 
     if padded_channels > 0:
@@ -1266,8 +1276,9 @@ class _RasterizeToPixels(torch.autograd.Function):
         isect_offsets: Tensor,  # [..., tile_height, tile_width]
         flatten_ids: Tensor,  # [n_isects]
         absgrad: bool,
+        gaussian_importance: Optional[Tensor],  # [N], output buffer
     ) -> Tuple[Tensor, Tensor]:
-        render_colors, render_alphas, last_ids = _make_lazy_cuda_func(
+        render_colors, render_alphas, last_ids, computed_gaussian_importance = _make_lazy_cuda_func(
             "rasterize_to_pixels_3dgs_fwd"
         )(
             means2d,
@@ -1282,6 +1293,8 @@ class _RasterizeToPixels(torch.autograd.Function):
             isect_offsets,
             flatten_ids,
         )
+        if gaussian_importance is not None:
+            gaussian_importance.copy_(computed_gaussian_importance)
 
         ctx.save_for_backward(
             means2d,
@@ -1368,6 +1381,7 @@ class _RasterizeToPixels(torch.autograd.Function):
             v_colors,
             v_opacities,
             v_backgrounds,
+            None,
             None,
             None,
             None,
