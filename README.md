@@ -5,6 +5,23 @@ Los códigos principales se encuentran en los notebookds de google colab en este
 El código con la versión compacta de las gaussianas se encuentra en el notebook Proyecto_Gaussian_splatting_Versión_custom. Para esto, se descargan los códigos modificados de gsplat_1.5.3_custom
 /gsplat/rendering.py y dentro de gsplat_1.5.3_custom/gsplat/cuda/csrc en Rasterization.h, Rasterization.cpp y RasterizeToPixels3DGSFwd.cu. Los otros códigos creados corresponden a extract_fotos.py y reduced_dataset.py dentro de la carpeta: gsplat_1.5.3_custom/dataset_propio. Estos se usaron para obtener imágenes a partir del dataset propio y para crear el dataset reducido, respectivamente.
 
+## Procedencia de los códigos
+
+| Archivo / componente | Procedencia | Descripción |
+|---|---|---|
+| `Proyecto_Gaussian_splatting_Versión_default` | Nuevo | Notebook de instalación, descarga de Mip-NeRF 360 y evaluación de GSplat. |
+| `simple_trainer.py` | Original | Script de entrenamiento de GSplat. |
+| `simple_trainer_modificado.py` | Modificado | Permite reanudar entrenamientos desde checkpoints. |
+| `simple_trainer_sin_poda.py` | Modificado | Desactiva la poda durante el entrenamiento. |
+| `simple_trainer_sin_densificar.py` | Modificado | Desactiva la densificación durante el entrenamiento. |
+| `Proyecto_Gaussian_splatting_Versión_custom` | Nuevo | Notebook para ejecutar los experimentos de compactación de gaussianas. |
+| `gsplat/rendering.py` | Modificado | Recupera las contribuciones de las gaussianas durante el renderizado. |
+| `Rasterization.h` | Modificado | Adaptación de la interfaz del rasterizador CUDA. |
+| `Rasterization.cpp` | Modificado | Adaptación de la implementación C++ del rasterizador. |
+| `RasterizeToPixels3DGSFwd.cu` | Modificado | Almacena las contribuciones de las gaussianas durante la rasterización. |
+| `extract_fotos.py` | Nuevo | Extrae imágenes del video del dataset propio. |
+| `reduced_dataset.py` | Nuevo | Genera datasets reducidos mediante selección de imágenes. |
+
 
 ## gsplat
 
