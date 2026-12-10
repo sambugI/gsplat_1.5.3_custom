@@ -1,12 +1,12 @@
 # gsplat_custom
 
-Los códigos principales se encuentran en los notebookds de google colab en este repositorio. El código Proyecto_Gaussian_splatting_Versión_default permite instalar el paquete, descargar el dataset Mip-Nerf360 y correr las evaluaciones del código. Para correr adecuadamente el código, se debe cambiar simple_trainer.py por la versión en la carpeta de simple_trainer.py modificado. Para acceder al dataset personal, se debe ir al siguiente link propio del proyecto con los resultados y datos: https://drive.google.com/drive/folders/1hHHfifZ6O0gegIvfAFL5iH-JMq4RHkN5?usp=sharing. Para reproducir el código de sin poda y sin densificación, se deben modificar las secciones comentadas del código de simple_trainer.py que involucran la variable strategy.
+Los códigos principales se encuentran en los notebookds de google colab en este repositorio. El código Proyecto_Gaussian_splatting_Versión_default permite instalar el paquete, descargar el dataset Mip-Nerf360 y correr las evaluaciones del código. Para correr adecuadamente el código, se debe cambiar simple_trainer.py por la versión simple_trainer_modificado.py. Para acceder al dataset personal, se debe ir al siguiente link propio del proyecto con los resultados y datos: https://drive.google.com/drive/folders/1hHHfifZ6O0gegIvfAFL5iH-JMq4RHkN5?usp=sharing. Para reproducir el código de sin poda y sin densificación, se deben cambiar simple_trainer.py dentro de google colab por simple_trainer_sin_poda.py y simple_trainer_sin_densificar.py, respectivamente.
 
 El código con la versión compacta de las gaussianas se encuentra en el notebook Proyecto_Gaussian_splatting_Versión_custom. Para esto, se descargan los códigos modificados de gsplat_1.5.3_custom
-/gsplat/rendering.py y dentro de gsplat_1.5.3_custom/gsplat/cuda/csrc en Rasterization.h, Rasterization.cpp y RasterizeToPixels3DGSFwd.cu. Los otros códigos creados corresponden a extract_fotos.py y reduced_dataset.py dentro de la carpeta: gsplat_1.5.3_custom/dataset_propio
+/gsplat/rendering.py y dentro de gsplat_1.5.3_custom/gsplat/cuda/csrc en Rasterization.h, Rasterization.cpp y RasterizeToPixels3DGSFwd.cu. Los otros códigos creados corresponden a extract_fotos.py y reduced_dataset.py dentro de la carpeta: gsplat_1.5.3_custom/dataset_propio. Estos se usaron para obtener imágenes a partir del dataset propio y para crear el dataset reducido, respectivamente.
 
 
-#gsplat
+## gsplat
 
 [![Core Tests.](https://github.com/nerfstudio-project/gsplat/actions/workflows/core_tests.yml/badge.svg?branch=main)](https://github.com/nerfstudio-project/gsplat/actions/workflows/core_tests.yml)
 [![Docs](https://github.com/nerfstudio-project/gsplat/actions/workflows/doc.yml/badge.svg?branch=main)](https://github.com/nerfstudio-project/gsplat/actions/workflows/doc.yml)
